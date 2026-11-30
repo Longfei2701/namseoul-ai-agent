@@ -1,16 +1,15 @@
 """
 ====================================================================
-과목명: 생성형AI활용프로그래밍 (기말 팀프로젝트 — 사회문제를 해결하는 AI 에이전트)
+과목명: 생성형AI활용프로그래밍
 주제(B): 남서울대학교 엘림생활관 외국인 유학생의 하루(아침·낮·저녁) 한국 & 캠퍼스 적응 도우미
-페르소나: 2026년 9월 학기 남서울대학교에 입학하여 엘림생활관(기숙사)에 처음 입사한
-         한국어가 서툰 외국인 유학생 (법률·비자·의료·외부 주소 없이 기숙사 규칙 & 한국 초기 생활 주의사항 안내)
+페르소나: 2026년 9월 학기 남서울대학교에 입학하여 엘림생활관(기숙사)에 처음 입사한 한국어가 서툰 외국인 유학생
 
 구현 기술 (총 3개 기술 연결 — 기본 2개 + 추가 기술 가점 항목 충족):
-  1. Local LLM (Ollama: qwen2.5:3b / 학교 GPU 서버용 exaone3.5:7.8b, qwen2.5:7b 전환 지원)
+  1. Local LLM (Ollama: qwen2.5:3b)
   2. 기술 1 — RAG (HuggingFaceEmbeddings + FAISS: 엘림생활관 수칙 및 한국 생활 적응 가이드 문서 검색)
   3. 기술 2 — 도구 호출 (Tool Calling 3종: 캠퍼스 가이드 RAG 검색, 한국 초기 생활 주의사항 체크리스트 조회, 기숙사 외박 신청 & 한국어 예절 메시지 생성)
   4. 기술 3 — LangGraph (StateGraph 상태 분기: router_node -> clarification_node[모호한 질문 되묻기] / campus_agent_node[RAG+도구 실행])
-  5. Gradio 웹 데모 (아침·낮·저녁 시나리오 버튼 + 슬라이드 7·8쪽 필수 테스트 '예외 1·2' 버튼 탑재)
+  5. Gradio 웹 데모
 ====================================================================
 """
 
@@ -35,16 +34,13 @@ from langgraph.graph import StateGraph, START, END
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_FILE_PATH = os.path.join(BASE_DIR, "data", "campus_guide.txt")
 
-# [로컬 LLM 모델 설정]
-# 로컬 PC에서는 가벼운 "qwen2.5:3b" 모델을 사용합니다.
-# ※ 학교 GPU 서버에서 시연할 때는 아래 주석을 해제하여 EXAONE 또는 Qwen 7B로 쉽게 변경하세요!
 MODEL_NAME = "qwen2.5:3b"
-# MODEL_NAME = "exaone3.5:7.8b"    # 학교 GPU 서버 권장 모델 1 (한국어 특화 EXAONE)
-# MODEL_NAME = "qwen2.5:7b"        # 학교 GPU 서버 권장 모델 2 (Qwen 7B)
+# MODEL_NAME = "exaone3.5:7.8b"
+# MODEL_NAME = "qwen2.5:7b"
 
 EMBEDDING_MODEL_NAME = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 
-# [보안·윤리·오작동 방지 안내 문구] (슬라이드 3쪽: 최악의 오작동 방지책 & 범위 한정)
+# [보안·윤리·오작동 방지 안내 문구]
 SAFETY_NOTICE = (
     "📌 [안내] 본 답변은 외국인 유학생의 한국 생활 및 엘림생활관 적응을 돕기 위한 AI 안내이며, "
     "실제 기숙사 외박 신청 및 행정 절차는 반드시 남서울대학교 공식 학생포털에서 직접 진행해야 합니다."
@@ -88,7 +84,7 @@ def build_rag_retriever():
     print(f"[RAG 초기화] 다국어 임베딩 모델 로딩 중: {EMBEDDING_MODEL_NAME} ...")
     embeddings = HuggingFaceEmbeddings(
         model_name=EMBEDDING_MODEL_NAME,
-        model_kwargs={"device": "cpu"},  # 학교 GPU 서버에서는 "cuda"로 변경 가능
+        model_kwargs={"device": "cuda"},
         encode_kwargs={"normalize_embeddings": True},
     )
 
@@ -231,7 +227,6 @@ def dorm_and_korean_helper(request_text: str) -> str:
 
 # ====================================================================
 # 3. 기술 3 — LangGraph 상태(State) 및 노드(Nodes) 설계
-#    (슬라이드 4·7쪽: 상태에 따라 다음 작업을 분기하거나 모호한 질문 시 사람에게 되묻기)
 # ====================================================================
 class AgentState(TypedDict):
     question: str
@@ -270,7 +265,6 @@ def is_greeting_only(text: str) -> bool:
 
 def is_ambiguous_life_question(text: str) -> bool:
     """
-    [슬라이드 4·7쪽 공통 실습 핵심 테스트 케이스 — 모호한 질문 되묻기]
     '한국에 처음 왔는데 주의할 점이 뭐야?' 또는 '한국 생활할 때 뭘 조심해야 해?'처럼
     주의사항이나 규칙을 묻지만 구체적인 주제(쓰레기 분리배출, 버스/교통카드, 식당/수업, 전기/택배, 기숙사 통금/외박 등)를
     전혀 지정하지 않은 포괄적·모호한 질문인지 검사합니다.
@@ -509,7 +503,7 @@ def chat_fn(message: str, history: list) -> str:
     if not message or not message.strip():
         return "질문을 입력해 주세요 😊"
 
-    # 개인정보 마스킹 검사 (슬라이드 3·5쪽: 개인정보 미수집·미저장)
+    # 개인정보 마스킹 검사
     clean_message, had_pii = sanitize_personal_info(message.strip())
     pii_notice = (
         "🔒 **[개인정보 보호 알림]** 입력하신 내용에 개인식별정보(전화번호/등록번호 등) 패턴이 감지되어 즉시 마스킹 처리되었으며 저장되지 않았습니다.\n\n"
