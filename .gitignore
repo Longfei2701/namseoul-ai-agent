@@ -1,0 +1,13 @@
+# Python cache & virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# IDE & Gradio cache
+.vs/
+.vscode/
+.gradio/
+
+# Environment / secrets (보안: API 키·비밀번호 유출 방지)
+.env
