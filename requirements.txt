@@ -7,7 +7,8 @@ langchain-huggingface>=0.1.0
 langchain-text-splitters>=0.3.0
 langgraph>=0.2.0
 
-# Vector Store & Multilingual Embeddings (RAG)
+# Vector Store, PyTorch (GPU/CPU Auto-Detect) & Multilingual Embeddings (RAG)
+torch>=2.0.0
 faiss-cpu>=1.8.0
 sentence-transformers>=3.0.0
 
